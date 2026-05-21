@@ -1,200 +1,72 @@
 <?php
-// Roteador Unificado da API (JSON + CORS + Orientação a Objetos)
-
-// Habilitar CORS para permitir chamadas do frontend React (Vite)
 header("Access-Control-Allow-Origin: *");
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-header("Access-Control-Max-Age: 3600");
 header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
 
-// Responder imediatamente a requisições de preflight (OPTIONS)
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') exit();
 
-// Incluir conexões e classes
 require_once __DIR__ . '/config/Database.php';
 require_once __DIR__ . '/models/User.php';
 require_once __DIR__ . '/models/CustomJoke.php';
 require_once __DIR__ . '/models/FavoriteJoke.php';
 
-// Inicializar banco de dados e conexão PDO
-$database = new Database();
-$db = $database->getConnection();
-
-// Instanciar classes
+$db = (new Database())->getConnection();
 $userModel = new User($db);
 $customJokeModel = new CustomJoke($db);
 $favoriteJokeModel = new FavoriteJoke($db);
 
-// Identificar a ação solicitada
-$action = isset($_GET['action']) ? $_GET['action'] : '';
-
-// Ler dados do corpo da requisição (JSON)
-$inputData = json_decode(file_get_contents("php://input"), true);
-if (!$inputData) {
-    $inputData = [];
-}
+$action = $_GET['action'] ?? '';
+$in = json_decode(file_get_contents("php://input"), true) ?? [];
+$uid = intval($_GET['usuario_id'] ?? $in['usuario_id'] ?? 0);
 
 try {
     switch ($action) {
         case 'status':
             echo json_encode(["status" => "ok", "message" => "API funcionando!"]);
             break;
-
         case 'register':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['nome']) || empty($inputData['email']) || empty($inputData['senha'])) {
-                throw new Exception("Preencha todos os campos obrigatórios (nome, email, senha).");
-            }
-            $result = $userModel->register($inputData['nome'], $inputData['email'], $inputData['senha']);
-            echo json_encode(["status" => "success", "message" => "Usuário registrado com sucesso!", "data" => $result]);
+            if (empty($in['nome']) || empty($in['email']) || empty($in['senha'])) throw new Exception("Dados ausentes.");
+            echo json_encode(["status" => "success", "data" => $userModel->register($in['nome'], $in['email'], $in['senha'])]);
             break;
-
         case 'login':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['email']) || empty($inputData['senha'])) {
-                throw new Exception("E-mail e senha são obrigatórios.");
-            }
-            $result = $userModel->login($inputData['email'], $inputData['senha']);
-            if ($result) {
-                echo json_encode(["status" => "success", "message" => "Login realizado com sucesso!", "data" => $result]);
-            } else {
-                http_response_code(401);
-                echo json_encode(["status" => "error", "message" => "E-mail ou senha incorretos."]);
-            }
+            if (empty($in['email']) || empty($in['senha'])) throw new Exception("E-mail e senha são obrigatórios.");
+            if ($res = $userModel->login($in['email'], $in['senha'])) echo json_encode(["status" => "success", "data" => $res]);
+            else { http_response_code(401); echo json_encode(["status" => "error", "message" => "Credenciais incorretas."]); }
             break;
-
-        // CRUD - Minhas Piadas Customizadas
         case 'list_custom_jokes':
-            $usuario_id = isset($_GET['usuario_id']) ? intval($_GET['usuario_id']) : 0;
-            if ($usuario_id <= 0) {
-                throw new Exception("ID de usuário inválido.");
-            }
-            $jokes = $customJokeModel->readAll($usuario_id);
-            echo json_encode(["status" => "success", "data" => $jokes]);
+            echo json_encode(["status" => "success", "data" => $customJokeModel->readAll($uid)]);
             break;
-
         case 'create_custom_joke':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['usuario_id']) || empty($inputData['titulo']) || empty($inputData['texto'])) {
-                throw new Exception("Campos obrigatórios ausentes.");
-            }
-            $categoria = isset($inputData['categoria']) ? $inputData['categoria'] : 'Geral';
-            $result = $customJokeModel->create($inputData['usuario_id'], $inputData['titulo'], $inputData['texto'], $categoria);
-            echo json_encode(["status" => "success", "message" => "Piada criada com sucesso!", "data" => $result]);
+            if (empty($uid) || empty($in['titulo']) || empty($in['texto'])) throw new Exception("Campos obrigatórios ausentes.");
+            echo json_encode(["status" => "success", "data" => $customJokeModel->create($uid, $in['titulo'], $in['texto'], $in['categoria'] ?? 'Geral')]);
             break;
-
         case 'update_custom_joke':
-            if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['id']) || empty($inputData['usuario_id']) || empty($inputData['titulo']) || empty($inputData['texto'])) {
-                throw new Exception("Campos obrigatórios ausentes.");
-            }
-            $categoria = isset($inputData['categoria']) ? $inputData['categoria'] : 'Geral';
-            $result = $customJokeModel->update($inputData['id'], $inputData['usuario_id'], $inputData['titulo'], $inputData['texto'], $categoria);
-            if ($result) {
-                echo json_encode(["status" => "success", "message" => "Piada atualizada com sucesso!", "data" => $result]);
-            } else {
-                throw new Exception("Não foi possível atualizar a piada ou ela não pertence a você.");
-            }
+            if (empty($in['id']) || empty($uid) || empty($in['titulo']) || empty($in['texto'])) throw new Exception("Campos obrigatórios ausentes.");
+            if ($res = $customJokeModel->update($in['id'], $uid, $in['titulo'], $in['texto'], $in['categoria'] ?? 'Geral')) echo json_encode(["status" => "success", "data" => $res]);
+            else throw new Exception("Erro ao atualizar.");
             break;
-
         case 'delete_custom_joke':
-            if ($_SERVER['REQUEST_METHOD'] !== 'DELETE') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-            $usuario_id = isset($_GET['usuario_id']) ? intval($_GET['usuario_id']) : 0;
-            if ($id <= 0 || $usuario_id <= 0) {
-                throw new Exception("Parâmetros inválidos.");
-            }
-            $result = $customJokeModel->delete($id, $usuario_id);
-            if ($result) {
-                echo json_encode(["status" => "success", "message" => "Piada excluída com sucesso!"]);
-            } else {
-                throw new Exception("Erro ao excluir piada ou você não tem permissão.");
-            }
+            if ($customJokeModel->delete(intval($_GET['id'] ?? 0), $uid)) echo json_encode(["status" => "success", "message" => "Excluída!"]);
+            else throw new Exception("Erro ao excluir.");
             break;
-
-        // CRUD - Piadas Favoritas da API
         case 'list_favorite_jokes':
-            $usuario_id = isset($_GET['usuario_id']) ? intval($_GET['usuario_id']) : 0;
-            if ($usuario_id <= 0) {
-                throw new Exception("ID de usuário inválido.");
-            }
-            $favorites = $favoriteJokeModel->readAll($usuario_id);
-            echo json_encode(["status" => "success", "data" => $favorites]);
+            echo json_encode(["status" => "success", "data" => $favoriteJokeModel->readAll($uid)]);
             break;
-
         case 'add_favorite_joke':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['usuario_id']) || empty($inputData['joke_id']) || empty($inputData['tipo'])) {
-                throw new Exception("Campos obrigatórios ausentes.");
-            }
-            $setup = isset($inputData['setup']) ? $inputData['setup'] : null;
-            $delivery = isset($inputData['delivery']) ? $inputData['delivery'] : null;
-            $piada = isset($inputData['piada']) ? $inputData['piada'] : null;
-            $categoria = isset($inputData['categoria']) ? $inputData['categoria'] : 'Any';
-            $comentario = isset($inputData['comentario']) ? $inputData['comentario'] : '';
-
-            $result = $favoriteJokeModel->add(
-                $inputData['usuario_id'],
-                $inputData['joke_id'],
-                $inputData['tipo'],
-                $setup,
-                $delivery,
-                $piada,
-                $categoria,
-                $comentario
-            );
-            echo json_encode(["status" => "success", "message" => "Piada adicionada aos favoritos!", "data" => $result]);
+            if (empty($uid) || empty($in['joke_id']) || empty($in['tipo'])) throw new Exception("Dados obrigatórios ausentes.");
+            echo json_encode(["status" => "success", "data" => $favoriteJokeModel->add($uid, $in['joke_id'], $in['tipo'], $in['setup'] ?? null, $in['delivery'] ?? null, $in['piada'] ?? null, $in['categoria'] ?? 'Any', $in['comentario'] ?? '')]);
             break;
-
         case 'update_favorite_comment':
-            if ($_SERVER['REQUEST_METHOD'] !== 'PUT') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            if (empty($inputData['id']) || empty($inputData['usuario_id'])) {
-                throw new Exception("Campos obrigatórios ausentes.");
-            }
-            $comentario = isset($inputData['comentario']) ? $inputData['comentario'] : '';
-            $result = $favoriteJokeModel->updateComment($inputData['id'], $inputData['usuario_id'], $comentario);
-            echo json_encode(["status" => "success", "message" => "Nota atualizada!", "data" => $result]);
+            if (empty($in['id']) || empty($uid)) throw new Exception("Dados obrigatórios ausentes.");
+            echo json_encode(["status" => "success", "data" => $favoriteJokeModel->updateComment($in['id'], $uid, $in['comentario'] ?? '')]);
             break;
-
         case 'remove_favorite_joke':
-            if ($_SERVER['REQUEST_METHOD'] !== 'DELETE') {
-                throw new Exception("Método HTTP inválido.");
-            }
-            $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-            $usuario_id = isset($_GET['usuario_id']) ? intval($_GET['usuario_id']) : 0;
-            if ($id <= 0 || $usuario_id <= 0) {
-                throw new Exception("Parâmetros inválidos.");
-            }
-            $result = $favoriteJokeModel->remove($id, $usuario_id);
-            if ($result) {
-                echo json_encode(["status" => "success", "message" => "Piada removida dos favoritos!"]);
-            } else {
-                throw new Exception("Erro ao remover piada dos favoritos.");
-            }
+            if ($favoriteJokeModel->remove(intval($_GET['id'] ?? 0), $uid)) echo json_encode(["status" => "success", "message" => "Removida!"]);
+            else throw new Exception("Erro ao remover.");
             break;
-
         default:
-            http_response_code(404);
-            echo json_encode(["status" => "error", "message" => "Ação não encontrada."]);
-            break;
+            http_response_code(404); echo json_encode(["status" => "error", "message" => "Ação inválida."]);
     }
 } catch (Exception $e) {
     http_response_code(400);
