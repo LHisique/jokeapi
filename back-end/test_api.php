@@ -1,15 +1,14 @@
 <?php
 header("Content-Type: text/plain; charset=UTF-8");
 
-echo "=== INICIANDO TESTE COMPLETO DA API JOKEAPI ===\n\n";
+echo "=== INICIANDO TESTE DO NOVO BACK-END MINIMALISTA ===\n\n";
 
 $baseUrl = "http://localhost/jokeapi/back-end/api.php";
 $testEmail = "tester_" . uniqid() . "@example.com";
 $testPassword = "password123";
-$testName = "Teste Autocompletado";
+$testName = "Teste Linear";
 $userId = null;
 $customJokeId = null;
-$favoriteId = null;
 
 // Função auxiliar para fazer requisições POST/PUT/DELETE com curl
 function makeRequest($url, $method = 'GET', $data = null) {
@@ -39,7 +38,7 @@ function makeRequest($url, $method = 'GET', $data = null) {
 }
 
 // 1. Testar Status
-echo "[1/8] Testando Status da API...\n";
+echo "[1/7] Testando Status da API...\n";
 $res = makeRequest($baseUrl . "?action=status");
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'ok') {
     echo "🟢 OK: API ativa!\n\n";
@@ -49,7 +48,7 @@ if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['statu
 }
 
 // 2. Registrar Usuário
-echo "[2/8] Testando Registro de Usuário (Register)...\n";
+echo "[2/7] Testando Registro de Usuário...\n";
 $regData = [
     'nome' => $testName,
     'email' => $testEmail,
@@ -57,14 +56,14 @@ $regData = [
 ];
 $res = makeRequest($baseUrl . "?action=register", 'POST', $regData);
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    echo "🟢 OK: Usuário registrado com sucesso (" . $testEmail . ")!\n\n";
+    echo "🟢 OK: Usuário registrado!\n\n";
 } else {
     echo "🔴 ERRO no Registro: " . $res['raw'] . "\n";
     exit(1);
 }
 
 // 3. Fazer Login
-echo "[3/8] Testando Login do Usuário (Login)...\n";
+echo "[3/7] Testando Login...\n";
 $loginData = [
     'email' => $testEmail,
     'senha' => $testPassword
@@ -72,88 +71,64 @@ $loginData = [
 $res = makeRequest($baseUrl . "?action=login", 'POST', $loginData);
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
     $userId = $res['data']['data']['id'];
-    echo "🟢 OK: Login efetuado! ID do Usuário: " . $userId . "\n\n";
+    echo "🟢 OK: Login efetuado! ID: " . $userId . "\n\n";
 } else {
     echo "🔴 ERRO no Login: " . $res['raw'] . "\n";
     exit(1);
 }
 
-// 4. Criar Piada Customizada (CRUD - Create)
-echo "[4/8] Testando Criação de Piada Customizada (Create)...\n";
+// 4. Criar Piada Customizada
+echo "[4/7] Testando Criação de Piada...\n";
 $jokeData = [
     'usuario_id' => $userId,
-    'titulo' => 'Piada de Teste Automatizado',
-    'texto' => 'Por que o programador faliu? Porque ele gastou todo o seu cache.',
+    'titulo' => 'Teste',
+    'texto' => 'O código ficou tão enxuto que desapareceu.',
     'categoria' => 'Programação'
 ];
 $res = makeRequest($baseUrl . "?action=create_custom_joke", 'POST', $jokeData);
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    $customJokeId = $res['data']['data']['id'];
-    echo "🟢 OK: Piada criada! ID da Piada: " . $customJokeId . "\n\n";
+    echo "🟢 OK: Piada criada!\n\n";
 } else {
-    echo "🔴 ERRO na Criação de Piada: " . $res['raw'] . "\n";
+    echo "🔴 ERRO na Criação: " . $res['raw'] . "\n";
     exit(1);
 }
 
-// 5. Listar Piadas Customizadas (CRUD - Read)
-echo "[5/8] Testando Leitura/Listagem de Piadas (Read)...\n";
+// 5. Listar Piadas
+echo "[5/7] Testando Listagem...\n";
 $res = makeRequest($baseUrl . "?action=list_custom_jokes&usuario_id=" . $userId);
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    echo "🟢 OK: Piadas listadas com sucesso! Quantidade: " . count($res['data']['data']) . "\n\n";
+    $customJokeId = $res['data']['data'][0]['id'];
+    echo "🟢 OK: Piada listada! ID: " . $customJokeId . "\n\n";
 } else {
     echo "🔴 ERRO na Listagem: " . $res['raw'] . "\n";
     exit(1);
 }
 
-// 6. Atualizar Piada Customizada (CRUD - Update)
-echo "[6/8] Testando Atualização de Piada (Update)...\n";
+// 6. Atualizar Piada
+echo "[6/7] Testando Atualização...\n";
 $updateData = [
     'id' => $customJokeId,
     'usuario_id' => $userId,
-    'titulo' => 'Piada de Teste Atualizada',
-    'texto' => 'O café do programador acabou... compile error.',
+    'titulo' => 'Teste Update',
+    'texto' => 'Foi atualizado com sucesso.',
     'categoria' => 'Programação'
 ];
 $res = makeRequest($baseUrl . "?action=update_custom_joke", 'PUT', $updateData);
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    echo "🟢 OK: Piada atualizada com sucesso!\n\n";
+    echo "🟢 OK: Piada atualizada!\n\n";
 } else {
     echo "🔴 ERRO na Atualização: " . $res['raw'] . "\n";
     exit(1);
 }
 
-// 7. Deletar Piada Customizada (CRUD - Delete)
-echo "[7/8] Testando Exclusão de Piada (Delete)...\n";
+// 7. Deletar Piada
+echo "[7/7] Testando Exclusão...\n";
 $res = makeRequest($baseUrl . "?action=delete_custom_joke&id=" . $customJokeId . "&usuario_id=" . $userId, 'DELETE');
 if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    echo "🟢 OK: Piada excluída com sucesso!\n\n";
+    echo "🟢 OK: Piada excluída!\n\n";
 } else {
     echo "🔴 ERRO na Exclusão: " . $res['raw'] . "\n";
     exit(1);
 }
 
-// 8. Testando Favoritos
-echo "[8/8] Testando Adicionar aos Favoritos...\n";
-$favData = [
-    'usuario_id' => $userId,
-    'joke_id' => 999,
-    'tipo' => 'single',
-    'piada' => 'Why did the programmer quit? He didn\'t get arrays.',
-    'categoria' => 'Programming',
-    'comentario' => 'Muito boa!'
-];
-$res = makeRequest($baseUrl . "?action=add_favorite_joke", 'POST', $favData);
-if ($res['code'] === 200 && isset($res['data']['status']) && $res['data']['status'] === 'success') {
-    $favoriteId = $res['data']['data']['id'];
-    echo "🟢 OK: Piada adicionada aos favoritos! ID do favorito: " . $favoriteId . "\n";
-    
-    // Remover para limpar sujeira
-    makeRequest($baseUrl . "?action=remove_favorite_joke&id=" . $favoriteId . "&usuario_id=" . $userId, 'DELETE');
-    echo "🟢 OK: Piada favorita limpa após o teste.\n\n";
-} else {
-    echo "🔴 ERRO nos Favoritos: " . $res['raw'] . "\n";
-    exit(1);
-}
-
-echo "=== 🎉 TESTE COMPLETO CONCLUÍDO COM 100% DE SUCESSO! ===\n";
-echo "Todas as operações do banco de dados e rotas da API estão funcionando com perfeição.\n";
+echo "=== 🎉 TESTE COMPLETO CONCLUÍDO COM SUCESSO! ===\n";

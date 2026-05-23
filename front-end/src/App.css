@@ -1,0 +1,20 @@
+/* App.css - Estilos do Layout Principal */
+
+.layout-root {
+  @apply min-h-screen flex flex-col md:flex-row bg-[#0b0f19];
+}
+.main-area {
+  @apply flex-1 flex flex-col min-h-screen relative z-10 overflow-x-hidden;
+}
+.top-header {
+  @apply p-6 md:p-8 flex items-center justify-between border-b border-white/10 bg-[#0d1222]/80 backdrop-blur-md sticky top-0 z-20;
+}
+.page-title {
+  @apply text-xl md:text-2xl font-bold text-white uppercase tracking-tight flex items-center gap-2;
+}
+.content-wrapper {
+  @apply flex-1 p-6 md:p-8 relative z-10 max-w-5xl w-full mx-auto space-y-6;
+}
+.footer-area {
+  @apply py-6 border-t border-white/10 text-center text-xs text-white/30 relative z-10 bg-slate-950/20;
+}

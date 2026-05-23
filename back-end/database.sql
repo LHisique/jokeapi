@@ -23,19 +23,3 @@ CREATE TABLE IF NOT EXISTS piadas_customizadas (
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 3. Tabela de Piadas Favoritas (CRUD - Favoritas + Comentários)
-CREATE TABLE IF NOT EXISTS piadas_favoritas (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    usuario_id INT NOT NULL,
-    joke_id INT NOT NULL,
-    tipo VARCHAR(20) NOT NULL, -- 'single' ou 'twopart'
-    setup TEXT DEFAULT NULL,    -- preenchido se for twopart
-    delivery TEXT DEFAULT NULL, -- preenchido se for twopart
-    piada TEXT DEFAULT NULL,    -- preenchido se for single
-    categoria VARCHAR(50) DEFAULT 'Any',
-    comentario TEXT DEFAULT NULL, -- Campo CRUD editável pelo usuário
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
-    UNIQUE KEY uq_usuario_joke (usuario_id, joke_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
